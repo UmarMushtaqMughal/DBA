@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ELO Comparison - Chess Analytics</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-hover: #1a1a25;
+            --border: #2a2a3a;
+            --text-primary: #e4e4e7;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --accent-purple: #a855f7;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+        
+        .navbar {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+        
+        .logo span { color: var(--accent-blue); }
+        
+        .nav-links { display: flex; gap: 0.5rem; }
+        
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .nav-link:hover { color: var(--text-primary); background: var(--bg-hover); }
+        .nav-link.active { background: var(--accent-blue); color: white; }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .page-header { margin-bottom: 2rem; }
+        .page-title { font-size: 1.875rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .page-subtitle { color: var(--text-secondary); }
+        
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .chart-card.full-width { grid-column: 1 / -1; }
+        
+        .chart-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .chart-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+        
+        .chart-container { height: 300px; }
+        .chart-container.tall { height: 400px; }
+        
+        /* ELO Bracket Cards */
+        .brackets-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .bracket-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: all 0.2s;
+        }
+        
+        .bracket-card:hover { border-color: var(--accent-blue); }
+        
+        .bracket-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .bracket-label {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        
+        .bracket-range {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: var(--bg-hover);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+        
+        .bracket-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+        
+        .bracket-stat {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .bracket-stat-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        
+        .bracket-stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .bracket-stat-value.acpl { color: var(--accent-yellow); }
+        .bracket-stat-value.accuracy { color: var(--accent-green); }
+        .bracket-stat-value.blunders { color: var(--accent-red); }
+        
+        /* Key Findings */
+        .findings-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .findings-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+        
+        .findings-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+        
+        .finding-card {
+            background: var(--bg-hover);
+            border-radius: 8px;
+            padding: 1rem;
+        }
+        
+        .finding-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .finding-text {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+        
+        .finding-text strong { color: var(--text-primary); }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-muted);
+        }
+        
+        .empty-state h3 { color: var(--text-primary); margin-bottom: 0.5rem; }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btn-primary { background: var(--accent-blue); color: white; }
+        
+        @media (max-width: 1024px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .brackets-grid { grid-template-columns: 1fr; }
+            .findings-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">♟️ <span>Chess</span>Analytics</a>
+        <div class="nav-links">
+            <a href="/" class="nav-link">Dashboard</a>
+            <a href="/games" class="nav-link">Games</a>
+            <a href="/compare" class="nav-link active">ELO Compare</a>
+            <a href="/analyze" class="nav-link">Analyze</a>
+            <a href="/insights" class="nav-link">Insights</a>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">ELO Bracket Comparison</h1>
+            <p class="page-subtitle">Analyze performance differences across skill levels</p>
+        </div>
+        
+        <div id="content">
+            <!-- ELO Bracket Cards -->
+            <div class="brackets-grid" id="brackets-grid">
+                <!-- Populated by JS -->
+            </div>
+            
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="chart-card full-width">
+                    <div class="chart-title">ACPL by ELO Bracket</div>
+                    <div class="chart-subtitle">Average Centipawn Loss - Lower is better</div>
+                    <div class="chart-container tall">
+                        <canvas id="acpl-chart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <div class="chart-title">Accuracy Distribution</div>
+                    <div class="chart-subtitle">Average accuracy percentage by skill level</div>
+                    <div class="chart-container">
+                        <canvas id="accuracy-chart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <div class="chart-title">Error Rate Comparison</div>
+                    <div class="chart-subtitle">Blunders & Mistakes per game</div>
+                    <div class="chart-container">
+                        <canvas id="errors-chart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="chart-card full-width">
+                    <div class="chart-title">Phase Performance by ELO</div>
+                    <div class="chart-subtitle">ACPL comparison across Opening, Middlegame, and Endgame</div>
+                    <div class="chart-container tall">
+                        <canvas id="phase-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Key Findings -->
+            <div class="findings-section">
+                <div class="findings-title">📊 Key Findings</div>
+                <div class="findings-grid" id="findings-grid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        Chart.defaults.color = '#a1a1aa';
+        Chart.defaults.borderColor = '#2a2a3a';
+        
+        let eloData = [];
+        
+        async function loadData() {
+            try {
+                const res = await fetch('/api/elo-comparison');
+                eloData = await res.json();
+                
+                if (!eloData.length) {
+                    document.getElementById('content').innerHTML = `
+                        <div class="empty-state">
+                            <h3>No Data Available</h3>
+                            <p>Analyze some games first to see ELO comparisons.</p>
+                            <a href="/analyze" class="btn btn-primary">Analyze Games</a>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                renderBracketCards();
+                renderCharts();
+                renderFindings();
+                
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+        
+        function renderBracketCards() {
+            const grid = document.getElementById('brackets-grid');
+            
+            grid.innerHTML = eloData.map(d => `
+                <div class="bracket-card">
+                    <div class="bracket-header">
+                        <span class="bracket-label">${d.label}</span>
+                        <span class="bracket-range">${d.elo_range}</span>
+                    </div>
+                    <div class="bracket-stats">
+                        <div class="bracket-stat">
+                            <span class="bracket-stat-label">Games</span>
+                            <span class="bracket-stat-value">${d.games_count || 0}</span>
+                        </div>
+                        <div class="bracket-stat">
+                            <span class="bracket-stat-label">Avg ACPL</span>
+                            <span class="bracket-stat-value acpl">${(d.avg_acpl || 0).toFixed(1)}</span>
+                        </div>
+                        <div class="bracket-stat">
+                            <span class="bracket-stat-label">Accuracy</span>
+                            <span class="bracket-stat-value accuracy">${(d.avg_accuracy || 0).toFixed(1)}%</span>
+                        </div>
+                        <div class="bracket-stat">
+                            <span class="bracket-stat-label">Blunders/Game</span>
+                            <span class="bracket-stat-value blunders">${(d.avg_blunders || 0).toFixed(1)}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderCharts() {
+            // ACPL Chart
+            new Chart(document.getElementById('acpl-chart'), {
+                type: 'bar',
+                data: {
+                    labels: eloData.map(d => d.label),
+                    datasets: [{
+                        label: 'Average ACPL',
+                        data: eloData.map(d => d.avg_acpl || 0),
+                        backgroundColor: eloData.map((_, i) => 
+                            `hsl(${220 + i * 30}, 70%, 50%)`
+                        ),
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'ACPL (Lower = Better)' }
+                        }
+                    }
+                }
+            });
+            
+            // Accuracy Chart
+            new Chart(document.getElementById('accuracy-chart'), {
+                type: 'line',
+                data: {
+                    labels: eloData.map(d => d.label),
+                    datasets: [{
+                        label: 'Accuracy %',
+                        data: eloData.map(d => d.avg_accuracy || 0),
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#22c55e'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            title: { display: true, text: 'Accuracy %' }
+                        }
+                    }
+                }
+            });
+            
+            // Errors Chart
+            new Chart(document.getElementById('errors-chart'), {
+                type: 'bar',
+                data: {
+                    labels: eloData.map(d => d.label),
+                    datasets: [{
+                        label: 'Blunders',
+                        data: eloData.map(d => d.avg_blunders || 0),
+                        backgroundColor: '#ef4444',
+                        borderRadius: 4
+                    }, {
+                        label: 'Mistakes',
+                        data: eloData.map(d => d.avg_mistakes || 0),
+                        backgroundColor: '#eab308',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Errors per Game' }
+                        }
+                    }
+                }
+            });
+            
+            // Phase Chart
+            new Chart(document.getElementById('phase-chart'), {
+                type: 'bar',
+                data: {
+                    labels: eloData.map(d => d.label),
+                    datasets: [{
+                        label: 'Opening',
+                        data: eloData.map(d => d.opening_acpl || 0),
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 4
+                    }, {
+                        label: 'Middlegame',
+                        data: eloData.map(d => d.middlegame_acpl || 0),
+                        backgroundColor: '#a855f7',
+                        borderRadius: 4
+                    }, {
+                        label: 'Endgame',
+                        data: eloData.map(d => d.endgame_acpl || 0),
+                        backgroundColor: '#22c55e',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'ACPL' }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function renderFindings() {
+            const grid = document.getElementById('findings-grid');
+            const findings = [];
+            
+            if (eloData.length >= 2) {
+                // Compare lowest and highest
+                const lowest = eloData[0];
+                const highest = eloData[eloData.length - 1];
+                
+                if (lowest.avg_acpl && highest.avg_acpl) {
+                    const improvement = ((lowest.avg_acpl - highest.avg_acpl) / lowest.avg_acpl * 100).toFixed(0);
+                    findings.push({
+                        icon: '📉',
+                        text: `<strong>${highest.label}</strong> players have <strong>${improvement}%</strong> lower ACPL than <strong>${lowest.label}</strong> players, showing significantly more precise play.`
+                    });
+                }
+                
+                if (lowest.avg_blunders && highest.avg_blunders) {
+                    const reduction = (lowest.avg_blunders - highest.avg_blunders).toFixed(1);
+                    findings.push({
+                        icon: '🎯',
+                        text: `Higher-rated players make <strong>${reduction} fewer blunders</strong> per game on average, demonstrating better tactical awareness.`
+                    });
+                }
+            }
+            
+            // Find worst phase across all brackets
+            let worstPhases = {};
+            eloData.forEach(d => {
+                const phases = [
+                    { name: 'Opening', val: d.opening_acpl || 0 },
+                    { name: 'Middlegame', val: d.middlegame_acpl || 0 },
+                    { name: 'Endgame', val: d.endgame_acpl || 0 }
+                ];
+                const worst = phases.reduce((a, b) => a.val > b.val ? a : b);
+                worstPhases[worst.name] = (worstPhases[worst.name] || 0) + 1;
+            });
+            
+            const commonWorst = Object.entries(worstPhases).sort((a, b) => b[1] - a[1])[0];
+            if (commonWorst) {
+                findings.push({
+                    icon: '⚠️',
+                    text: `The <strong>${commonWorst[0]}</strong> phase is where most players struggle, suggesting focused study in this area would yield significant improvement.`
+                });
+            }
+            
+            // Accuracy insight
+            const avgAccuracy = eloData.reduce((sum, d) => sum + (d.avg_accuracy || 0), 0) / eloData.length;
+            findings.push({
+                icon: '✨',
+                text: `Average accuracy across all brackets is <strong>${avgAccuracy.toFixed(1)}%</strong>. Players above 1600 ELO typically maintain above 70% accuracy.`
+            });
+            
+            grid.innerHTML = findings.map(f => `
+                <div class="finding-card">
+                    <div class="finding-icon">${f.icon}</div>
+                    <div class="finding-text">${f.text}</div>
+                </div>
+            `).join('');
+        }
+        
+        loadData();
+    </script>
+</body>
+</html>

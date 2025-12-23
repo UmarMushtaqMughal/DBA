@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insights - Chess Analytics</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-hover: #1a1a25;
+            --border: #2a2a3a;
+            --text-primary: #e4e4e7;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --accent-purple: #a855f7;
+            --accent-cyan: #06b6d4;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+        
+        .navbar {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+        
+        .logo span { color: var(--accent-blue); }
+        
+        .nav-links { display: flex; gap: 0.5rem; }
+        
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .nav-link:hover { color: var(--text-primary); background: var(--bg-hover); }
+        .nav-link.active { background: var(--accent-blue); color: white; }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .page-header {
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .page-title { font-size: 1.875rem; font-weight: 700; }
+        .page-subtitle { color: var(--text-secondary); margin-top: 0.25rem; }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btn-primary { background: var(--accent-blue); color: white; }
+        .btn-secondary { background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border); }
+        
+        /* Key Metrics */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        
+        .metric-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+        
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .metric-value.blue { color: var(--accent-blue); }
+        .metric-value.green { color: var(--accent-green); }
+        .metric-value.yellow { color: var(--accent-yellow); }
+        .metric-value.red { color: var(--accent-red); }
+        
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-top: 0.25rem;
+        }
+        
+        /* Insights Grid */
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .insight-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: all 0.2s;
+        }
+        
+        .insight-card:hover { border-color: var(--accent-blue); }
+        
+        .insight-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        
+        .insight-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+        
+        .insight-icon.comparison { background: rgba(59, 130, 246, 0.2); }
+        .insight-icon.weakness { background: rgba(239, 68, 68, 0.2); }
+        .insight-icon.popular { background: rgba(168, 85, 247, 0.2); }
+        .insight-icon.metric { background: rgba(234, 179, 8, 0.2); }
+        
+        .insight-category {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        
+        .insight-title {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        
+        .insight-description {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+        
+        .insight-metric {
+            display: inline-block;
+            background: var(--bg-hover);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            font-size: 1.25rem;
+        }
+        
+        /* Recommendations */
+        .recommendations-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .recommendation-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        
+        .recommendation-item {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--bg-hover);
+            border-radius: 8px;
+        }
+        
+        .recommendation-number {
+            width: 28px;
+            height: 28px;
+            background: var(--accent-blue);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.875rem;
+            flex-shrink: 0;
+        }
+        
+        .recommendation-content { flex: 1; }
+        
+        .recommendation-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .recommendation-desc {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+        
+        /* Charts */
+        .chart-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .chart-container { height: 300px; }
+        
+        /* Summary Table */
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .summary-table th {
+            text-align: left;
+            padding: 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .summary-table td {
+            padding: 0.75rem;
+            font-size: 0.875rem;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .summary-table tr:hover { background: var(--bg-hover); }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-muted);
+        }
+        
+        .empty-state h3 { color: var(--text-primary); margin-bottom: 0.5rem; }
+        .empty-state p { margin-bottom: 1.5rem; }
+        
+        @media (max-width: 1024px) {
+            .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+            .insights-grid { grid-template-columns: 1fr; }
+        }
+        
+        @media (max-width: 640px) {
+            .metrics-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">♟️ <span>Chess</span>Analytics</a>
+        <div class="nav-links">
+            <a href="/" class="nav-link">Dashboard</a>
+            <a href="/games" class="nav-link">Games</a>
+            <a href="/compare" class="nav-link">ELO Compare</a>
+            <a href="/analyze" class="nav-link">Analyze</a>
+            <a href="/insights" class="nav-link active">Insights</a>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Data Insights</h1>
+                <p class="page-subtitle">Key findings and actionable insights from your analysis</p>
+            </div>
+            <a href="/api/export/csv" class="btn btn-secondary">📥 Export Report</a>
+        </div>
+        
+        <div id="content">
+            <!-- Key Metrics -->
+            <div class="metrics-grid" id="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-icon">📊</div>
+                    <div class="metric-value blue" id="total-games">0</div>
+                    <div class="metric-label">Games Analyzed</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon">🎯</div>
+                    <div class="metric-value green" id="avg-accuracy">0%</div>
+                    <div class="metric-label">Avg Accuracy</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon">📉</div>
+                    <div class="metric-value yellow" id="avg-acpl">0</div>
+                    <div class="metric-label">Avg ACPL</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon">💥</div>
+                    <div class="metric-value red" id="avg-blunders">0</div>
+                    <div class="metric-label">Avg Blunders/Game</div>
+                </div>
+            </div>
+            
+            <!-- Insights -->
+            <div class="insights-grid" id="insights-grid">
+                <!-- Populated by JS -->
+            </div>
+            
+            <!-- Recommendations -->
+            <div class="recommendations-section">
+                <div class="section-title">💡 Recommendations for Improvement</div>
+                <div class="recommendation-list" id="recommendations-list">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+            
+            <!-- Opening Analysis -->
+            <div class="chart-section">
+                <div class="section-title">🎭 Opening Performance Analysis</div>
+                <table class="summary-table" id="openings-table">
+                    <thead>
+                        <tr>
+                            <th>Opening</th>
+                            <th>Games</th>
+                            <th>Avg Accuracy</th>
+                            <th>White Win %</th>
+                            <th>Black Win %</th>
+                            <th>Draw %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="openings-tbody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- ELO Distribution Chart -->
+            <div class="chart-section">
+                <div class="section-title">📈 ELO Distribution Analysis</div>
+                <div class="chart-container">
+                    <canvas id="elo-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        Chart.defaults.color = '#a1a1aa';
+        Chart.defaults.borderColor = '#2a2a3a';
+        
+        async function loadInsights() {
+            try {
+                const [dashboardRes, insightsRes, openingsRes, eloRes] = await Promise.all([
+                    fetch('/api/dashboard'),
+                    fetch('/api/insights'),
+                    fetch('/api/openings?limit=10'),
+                    fetch('/api/elo-comparison')
+                ]);
+                
+                const dashboard = await dashboardRes.json();
+                const insights = await insightsRes.json();
+                const openings = await openingsRes.json();
+                const eloData = await eloRes.json();
+                
+                if (!dashboard.aggregate?.total_games) {
+                    document.getElementById('content').innerHTML = `
+                        <div class="empty-state">
+                            <h3>No Data Available</h3>
+                            <p>Analyze some games to generate insights.</p>
+                            <a href="/analyze" class="btn btn-primary">Analyze Games</a>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                renderMetrics(dashboard.aggregate);
+                renderInsights(insights);
+                renderRecommendations(insights, eloData);
+                renderOpenings(openings);
+                renderEloChart(eloData);
+                
+            } catch (error) {
+                console.error('Error loading insights:', error);
+            }
+        }
+        
+        function renderMetrics(agg) {
+            document.getElementById('total-games').textContent = agg.total_games || 0;
+            document.getElementById('avg-accuracy').textContent = (agg.avg_accuracy || 0).toFixed(1) + '%';
+            document.getElementById('avg-acpl').textContent = (agg.avg_acpl || 0).toFixed(1);
+            document.getElementById('avg-blunders').textContent = (agg.avg_blunders_per_game || 0).toFixed(1);
+        }
+        
+        function renderInsights(insights) {
+            const grid = document.getElementById('insights-grid');
+            
+            if (!insights.length) {
+                grid.innerHTML = '<p style="color:var(--text-muted);grid-column:1/-1;text-align:center">Not enough data to generate insights yet.</p>';
+                return;
+            }
+            
+            const iconMap = {
+                'comparison': '📊',
+                'weakness': '⚠️',
+                'popular': '🌟',
+                'metric': '📈'
+            };
+            
+            grid.innerHTML = insights.map(i => `
+                <div class="insight-card">
+                    <div class="insight-header">
+                        <div class="insight-icon ${i.type}">
+                            ${iconMap[i.type] || '💡'}
+                        </div>
+                        <div>
+                            <div class="insight-category">${i.category}</div>
+                            <div class="insight-title">${i.title}</div>
+                        </div>
+                    </div>
+                    <div class="insight-description">${i.description}</div>
+                    <div class="insight-metric">${i.metric}</div>
+                </div>
+            `).join('');
+        }
+        
+        function renderRecommendations(insights, eloData) {
+            const list = document.getElementById('recommendations-list');
+            const recommendations = [];
+            
+            // Generate recommendations based on data
+            if (eloData.length > 0) {
+                // Find weakest phase
+                let totalOpening = 0, totalMiddle = 0, totalEnd = 0, count = 0;
+                eloData.forEach(d => {
+                    if (d.opening_acpl) { totalOpening += d.opening_acpl; count++; }
+                    if (d.middlegame_acpl) totalMiddle += d.middlegame_acpl;
+                    if (d.endgame_acpl) totalEnd += d.endgame_acpl;
+                });
+                
+                if (count > 0) {
+                    const avgOpening = totalOpening / count;
+                    const avgMiddle = totalMiddle / count;
+                    const avgEnd = totalEnd / count;
+                    
+                    const phases = [
+                        { name: 'Opening', val: avgOpening, tip: 'Study opening theory and common patterns' },
+                        { name: 'Middlegame', val: avgMiddle, tip: 'Practice tactical puzzles and positional concepts' },
+                        { name: 'Endgame', val: avgEnd, tip: 'Study basic endgame techniques and principles' }
+                    ];
+                    
+                    phases.sort((a, b) => b.val - a.val);
+                    
+                    recommendations.push({
+                        title: `Focus on ${phases[0].name} Improvement`,
+                        desc: `The ${phases[0].name.toLowerCase()} phase shows the highest error rate (ACPL: ${phases[0].val.toFixed(1)}). ${phases[0].tip}.`
+                    });
+                }
+                
+                // Blunder reduction
+                const avgBlunders = eloData.reduce((sum, d) => sum + (d.avg_blunders || 0), 0) / eloData.length;
+                if (avgBlunders > 1) {
+                    recommendations.push({
+                        title: 'Reduce Blunder Rate',
+                        desc: `Average blunder rate is ${avgBlunders.toFixed(1)} per game. Practice "Blunder Check" before each move - look for hanging pieces and tactical threats.`
+                    });
+                }
+            }
+            
+            // General recommendations
+            recommendations.push({
+                title: 'Analyze More Games',
+                desc: 'Continue analyzing games across different ELO brackets to build a comprehensive understanding of skill progression patterns.'
+            });
+            
+            recommendations.push({
+                title: 'Compare Time Controls',
+                desc: 'Analyze games from different time controls to understand how time pressure affects accuracy and error rates.'
+            });
+            
+            list.innerHTML = recommendations.map((r, i) => `
+                <div class="recommendation-item">
+                    <div class="recommendation-number">${i + 1}</div>
+                    <div class="recommendation-content">
+                        <div class="recommendation-title">${r.title}</div>
+                        <div class="recommendation-desc">${r.desc}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderOpenings(openings) {
+            const tbody = document.getElementById('openings-tbody');
+            
+            if (!openings.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No opening data available</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = openings.map(o => `
+                <tr>
+                    <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis" title="${o.opening}">${o.opening}</td>
+                    <td>${o.games_count}</td>
+                    <td>${(o.avg_accuracy || 0).toFixed(1)}%</td>
+                    <td>${(o.white_win_rate || 0).toFixed(1)}%</td>
+                    <td>${(o.black_win_rate || 0).toFixed(1)}%</td>
+                    <td>${(o.draw_rate || 0).toFixed(1)}%</td>
+                </tr>
+            `).join('');
+        }
+        
+        function renderEloChart(eloData) {
+            if (!eloData.length) return;
+            
+            new Chart(document.getElementById('elo-chart'), {
+                type: 'line',
+                data: {
+                    labels: eloData.map(d => d.label),
+                    datasets: [{
+                        label: 'Accuracy %',
+                        data: eloData.map(d => d.avg_accuracy || 0),
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        yAxisID: 'y'
+                    }, {
+                        label: 'ACPL',
+                        data: eloData.map(d => d.avg_acpl || 0),
+                        borderColor: '#eab308',
+                        backgroundColor: 'rgba(234, 179, 8, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Accuracy %' },
+                            min: 0,
+                            max: 100
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: 'ACPL' },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+        
+        loadInsights();
+    </script>
+</body>
+</html>

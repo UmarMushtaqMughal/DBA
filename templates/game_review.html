@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Review - Chess Analytics</title>
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-hover: #1a1a25;
+            --border: #2a2a3a;
+            --text-primary: #e4e4e7;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --accent-purple: #a855f7;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+        
+        /* Navigation */
+        .navbar {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+        
+        .logo span { color: var(--accent-blue); }
+        
+        .nav-links {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .nav-link:hover { color: var(--text-primary); background: var(--bg-hover); }
+        
+        /* Main Layout */
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .game-layout {
+            display: grid;
+            grid-template-columns: 500px 1fr 350px;
+            gap: 2rem;
+        }
+        
+        /* Game Info Header */
+        .game-header {
+            grid-column: 1 / -1;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .game-players {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+        }
+        
+        .player-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        
+        .player-name {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+        
+        .player-elo {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+        }
+        
+        .vs-badge {
+            font-size: 1.5rem;
+            color: var(--text-muted);
+        }
+        
+        .game-result {
+            font-size: 2rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .game-meta {
+            text-align: right;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+        
+        /* Board Section */
+        .board-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        #board {
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .board-controls {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        
+        .board-btn {
+            width: 48px;
+            height: 48px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            border-radius: 8px;
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .board-btn:hover { background: var(--bg-hover); border-color: var(--accent-blue); }
+        .board-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        
+        /* Evaluation Bar */
+        .eval-bar-container {
+            height: 24px;
+            background: #333;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .eval-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #fff 0%, #fff var(--white-advantage), #333 var(--white-advantage), #333 100%);
+            transition: all 0.3s;
+        }
+        
+        .eval-text {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        /* Moves Panel */
+        .moves-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            max-height: 600px;
+        }
+        
+        .moves-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+        }
+        
+        .moves-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+        
+        .move-row {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.1s;
+            gap: 0.5rem;
+        }
+        
+        .move-row:hover { background: var(--bg-hover); }
+        .move-row.active { background: var(--accent-blue); color: white; }
+        
+        .move-row.blunder { border-left: 3px solid var(--accent-red); background: rgba(239, 68, 68, 0.1); }
+        .move-row.mistake { border-left: 3px solid var(--accent-yellow); background: rgba(234, 179, 8, 0.1); }
+        .move-row.great { border-left: 3px solid var(--accent-green); background: rgba(34, 197, 94, 0.1); }
+        
+        .move-number {
+            width: 30px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+        }
+        
+        .move-san {
+            font-weight: 600;
+            width: 60px;
+        }
+        
+        .move-eval {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            width: 50px;
+        }
+        
+        .move-class {
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        
+        .move-class.blunder { background: var(--accent-red); color: white; }
+        .move-class.mistake { background: var(--accent-yellow); color: black; }
+        .move-class.inaccuracy { background: #666; color: white; }
+        .move-class.great { background: var(--accent-green); color: white; }
+        .move-class.brilliant { background: var(--accent-purple); color: white; }
+        
+        /* Stats Panel */
+        .stats-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .stats-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        
+        .stats-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .player-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+        
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+        }
+        
+        .stat-value.good { color: var(--accent-green); }
+        .stat-value.bad { color: var(--accent-red); }
+        
+        /* Accuracy Circle */
+        .accuracy-circle {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 0.5rem;
+            position: relative;
+        }
+        
+        .accuracy-circle svg {
+            transform: rotate(-90deg);
+        }
+        
+        .accuracy-circle .circle-bg {
+            fill: none;
+            stroke: var(--bg-hover);
+            stroke-width: 8;
+        }
+        
+        .accuracy-circle .circle-fill {
+            fill: none;
+            stroke: var(--accent-green);
+            stroke-width: 8;
+            stroke-linecap: round;
+            stroke-dasharray: 226;
+            stroke-dashoffset: 226;
+            transition: stroke-dashoffset 0.5s;
+        }
+        
+        .accuracy-value {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.25rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        /* Phase Chart */
+        .phase-chart {
+            height: 150px;
+        }
+        
+        /* Error Summary */
+        .error-summary {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+        
+        .error-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        
+        .error-count {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .error-count.blunder { color: var(--accent-red); }
+        .error-count.mistake { color: var(--accent-yellow); }
+        .error-count.inaccuracy { color: var(--text-muted); }
+        
+        .error-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        
+        /* Loading */
+        .loading-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 400px;
+            color: var(--text-muted);
+        }
+        
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 1rem;
+        }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .game-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .game-header { flex-direction: column; gap: 1rem; text-align: center; }
+            .game-meta { text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">♟️ <span>Chess</span>Analytics</a>
+        <div class="nav-links">
+            <a href="/" class="nav-link">Dashboard</a>
+            <a href="/games" class="nav-link">Games</a>
+            <a href="/compare" class="nav-link">ELO Compare</a>
+            <a href="/analyze" class="nav-link">Analyze</a>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <div id="loading" class="loading-container">
+            <div class="spinner"></div>
+            <span>Loading game analysis...</span>
+        </div>
+        
+        <div id="game-content" style="display:none">
+            <!-- Game Header -->
+            <div class="game-layout">
+                <div class="game-header">
+                    <div class="game-players">
+                        <div class="player-info">
+                            <span class="player-name" id="white-name">White</span>
+                            <span class="player-elo" id="white-elo">?</span>
+                        </div>
+                        <span class="vs-badge">vs</span>
+                        <div class="player-info">
+                            <span class="player-name" id="black-name">Black</span>
+                            <span class="player-elo" id="black-elo">?</span>
+                        </div>
+                    </div>
+                    <div class="game-result" id="game-result">*</div>
+                    <div class="game-meta">
+                        <div id="game-opening">Opening</div>
+                        <div id="game-date">Date</div>
+                        <div id="game-time-control">Time Control</div>
+                    </div>
+                </div>
+                
+                <!-- Board Section -->
+                <div class="board-section">
+                    <div class="eval-bar-container">
+                        <div class="eval-bar" id="eval-bar" style="--white-advantage: 50%"></div>
+                        <span class="eval-text" id="eval-text">0.0</span>
+                    </div>
+                    <div id="board"></div>
+                    <div class="board-controls">
+                        <button class="board-btn" onclick="goToStart()" title="Start">⏮</button>
+                        <button class="board-btn" onclick="goBack()" title="Previous">◀</button>
+                        <button class="board-btn" onclick="toggleAutoPlay()" id="play-btn" title="Auto-play">▶</button>
+                        <button class="board-btn" onclick="goForward()" title="Next">▶</button>
+                        <button class="board-btn" onclick="goToEnd()" title="End">⏭</button>
+                        <button class="board-btn" onclick="flipBoard()" title="Flip">🔄</button>
+                    </div>
+                </div>
+                
+                <!-- Moves Panel -->
+                <div class="moves-section">
+                    <div class="moves-header">Move Analysis</div>
+                    <div class="moves-list" id="moves-list">
+                        <!-- Moves populated by JS -->
+                    </div>
+                </div>
+                
+                <!-- Stats Panel -->
+                <div class="stats-section">
+                    <!-- White Stats -->
+                    <div class="stats-card">
+                        <div class="stats-title">
+                            <span>⬜ White</span>
+                            <span id="white-name-stats">Player</span>
+                        </div>
+                        <div class="accuracy-circle">
+                            <svg width="80" height="80">
+                                <circle class="circle-bg" cx="40" cy="40" r="36"></circle>
+                                <circle class="circle-fill" id="white-accuracy-circle" cx="40" cy="40" r="36"></circle>
+                            </svg>
+                            <div class="accuracy-value" id="white-accuracy">0%</div>
+                        </div>
+                        <div class="player-stats">
+                            <div class="stat-row">
+                                <span class="stat-label">ACPL</span>
+                                <span class="stat-value" id="white-acpl">0</span>
+                            </div>
+                            <div class="error-summary">
+                                <div class="error-item">
+                                    <span class="error-count blunder" id="white-blunders">0</span>
+                                    <span class="error-label">Blunders</span>
+                                </div>
+                                <div class="error-item">
+                                    <span class="error-count mistake" id="white-mistakes">0</span>
+                                    <span class="error-label">Mistakes</span>
+                                </div>
+                                <div class="error-item">
+                                    <span class="error-count inaccuracy" id="white-inaccuracies">0</span>
+                                    <span class="error-label">Inaccuracies</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Black Stats -->
+                    <div class="stats-card">
+                        <div class="stats-title">
+                            <span>⬛ Black</span>
+                            <span id="black-name-stats">Player</span>
+                        </div>
+                        <div class="accuracy-circle">
+                            <svg width="80" height="80">
+                                <circle class="circle-bg" cx="40" cy="40" r="36"></circle>
+                                <circle class="circle-fill" id="black-accuracy-circle" cx="40" cy="40" r="36"></circle>
+                            </svg>
+                            <div class="accuracy-value" id="black-accuracy">0%</div>
+                        </div>
+                        <div class="player-stats">
+                            <div class="stat-row">
+                                <span class="stat-label">ACPL</span>
+                                <span class="stat-value" id="black-acpl">0</span>
+                            </div>
+                            <div class="error-summary">
+                                <div class="error-item">
+                                    <span class="error-count blunder" id="black-blunders">0</span>
+                                    <span class="error-label">Blunders</span>
+                                </div>
+                                <div class="error-item">
+                                    <span class="error-count mistake" id="black-mistakes">0</span>
+                                    <span class="error-label">Mistakes</span>
+                                </div>
+                                <div class="error-item">
+                                    <span class="error-count inaccuracy" id="black-inaccuracies">0</span>
+                                    <span class="error-label">Inaccuracies</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Phase Analysis -->
+                    <div class="stats-card">
+                        <div class="stats-title">Phase Analysis (ACPL)</div>
+                        <div class="phase-chart">
+                            <canvas id="phase-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const gameId = '{{ game_id }}';
+        let gameData = null;
+        let currentMoveIndex = -1;
+        let board = null;
+        let autoPlayInterval = null;
+        let isFlipped = false;
+        
+        // Initialize board
+        board = Chessboard('board', {
+            position: 'start',
+            pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+        });
+        
+        async function loadGame() {
+            try {
+                const res = await fetch(`/api/game/${gameId}`);
+                if (!res.ok) throw new Error('Game not found');
+                
+                gameData = await res.json();
+                renderGame();
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('game-content').style.display = 'block';
+                
+            } catch (error) {
+                document.getElementById('loading').innerHTML = 
+                    `<div style="text-align:center"><h2>Game Not Found</h2><p>The requested game analysis was not found.</p><a href="/games" style="color:var(--accent-blue)">← Back to Games</a></div>`;
+            }
+        }
+        
+        function renderGame() {
+            // Header info
+            document.getElementById('white-name').textContent = gameData.white_name || 'White';
+            document.getElementById('black-name').textContent = gameData.black_name || 'Black';
+            document.getElementById('white-elo').textContent = gameData.white_elo || '?';
+            document.getElementById('black-elo').textContent = gameData.black_elo || '?';
+            document.getElementById('game-result').textContent = gameData.result || '*';
+            document.getElementById('game-opening').textContent = gameData.opening || 'Unknown Opening';
+            document.getElementById('game-date').textContent = gameData.date || '';
+            document.getElementById('game-time-control').textContent = gameData.time_control || '';
+            
+            // Stats
+            document.getElementById('white-name-stats').textContent = gameData.white_name || 'White';
+            document.getElementById('black-name-stats').textContent = gameData.black_name || 'Black';
+            
+            const whiteAccuracy = gameData.white_accuracy || 0;
+            const blackAccuracy = gameData.black_accuracy || 0;
+            
+            document.getElementById('white-accuracy').textContent = whiteAccuracy.toFixed(0) + '%';
+            document.getElementById('black-accuracy').textContent = blackAccuracy.toFixed(0) + '%';
+            
+            // Accuracy circles
+            const circumference = 226;
+            document.getElementById('white-accuracy-circle').style.strokeDashoffset = 
+                circumference - (whiteAccuracy / 100) * circumference;
+            document.getElementById('black-accuracy-circle').style.strokeDashoffset = 
+                circumference - (blackAccuracy / 100) * circumference;
+            
+            document.getElementById('white-acpl').textContent = (gameData.white_acpl || 0).toFixed(1);
+            document.getElementById('black-acpl').textContent = (gameData.black_acpl || 0).toFixed(1);
+            
+            document.getElementById('white-blunders').textContent = gameData.white_blunders || 0;
+            document.getElementById('white-mistakes').textContent = gameData.white_mistakes || 0;
+            document.getElementById('white-inaccuracies').textContent = gameData.white_inaccuracies || 0;
+            
+            document.getElementById('black-blunders').textContent = gameData.black_blunders || 0;
+            document.getElementById('black-mistakes').textContent = gameData.black_mistakes || 0;
+            document.getElementById('black-inaccuracies').textContent = gameData.black_inaccuracies || 0;
+            
+            // Render moves
+            renderMoves();
+            
+            // Render phase chart
+            renderPhaseChart();
+        }
+        
+        function renderMoves() {
+            const movesList = document.getElementById('moves-list');
+            const moves = gameData.moves || [];
+            
+            let html = '';
+            for (let i = 0; i < moves.length; i++) {
+                const move = moves[i];
+                const moveClass = getMoveClass(move.classification);
+                const classLabel = getClassLabel(move.classification);
+                const evalDisplay = formatEval(move.eval_after);
+                
+                html += `
+                    <div class="move-row ${moveClass}" data-index="${i}" onclick="goToMove(${i})">
+                        <span class="move-number">${move.move_number}${move.player === 'white' ? '.' : '...'}</span>
+                        <span class="move-san">${move.san}</span>
+                        <span class="move-eval">${evalDisplay}</span>
+                        ${classLabel ? `<span class="move-class ${move.classification}">${classLabel}</span>` : ''}
+                    </div>
+                `;
+            }
+            
+            movesList.innerHTML = html;
+        }
+        
+        function getMoveClass(classification) {
+            if (['blunder'].includes(classification)) return 'blunder';
+            if (['mistake'].includes(classification)) return 'mistake';
+            if (['great', 'brilliant'].includes(classification)) return 'great';
+            return '';
+        }
+        
+        function getClassLabel(classification) {
+            const labels = {
+                'blunder': 'Blunder',
+                'mistake': 'Mistake',
+                'inaccuracy': 'Inaccuracy',
+                'great': 'Great',
+                'brilliant': 'Brilliant!'
+            };
+            return labels[classification] || '';
+        }
+        
+        function formatEval(centipawns) {
+            if (centipawns === undefined || centipawns === null) return '';
+            const pawns = centipawns / 100;
+            if (pawns > 0) return '+' + pawns.toFixed(1);
+            return pawns.toFixed(1);
+        }
+        
+        function goToMove(index) {
+            const moves = gameData.moves || [];
+            if (index < 0 || index >= moves.length) return;
+            
+            currentMoveIndex = index;
+            const move = moves[index];
+            
+            // Update board
+            board.position(move.fen_after);
+            
+            // Update evaluation bar
+            updateEvalBar(move.eval_after);
+            
+            // Highlight current move
+            document.querySelectorAll('.move-row').forEach(el => el.classList.remove('active'));
+            document.querySelector(`.move-row[data-index="${index}"]`)?.classList.add('active');
+            
+            // Scroll into view
+            document.querySelector(`.move-row[data-index="${index}"]`)?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
+        }
+        
+        function updateEvalBar(centipawns) {
+            // Convert to percentage (sigmoid-like scaling)
+            const cp = centipawns / 100;
+            const percentage = 50 + (50 * (2 / (1 + Math.exp(-cp * 0.5)) - 1));
+            const clamped = Math.max(5, Math.min(95, percentage));
+            
+            document.getElementById('eval-bar').style.setProperty('--white-advantage', clamped + '%');
+            document.getElementById('eval-text').textContent = formatEval(centipawns);
+        }
+        
+        function goToStart() {
+            currentMoveIndex = -1;
+            board.position('start');
+            updateEvalBar(0);
+            document.querySelectorAll('.move-row').forEach(el => el.classList.remove('active'));
+        }
+        
+        function goBack() {
+            if (currentMoveIndex > 0) {
+                goToMove(currentMoveIndex - 1);
+            } else if (currentMoveIndex === 0) {
+                goToStart();
+            }
+        }
+        
+        function goForward() {
+            const moves = gameData.moves || [];
+            if (currentMoveIndex < moves.length - 1) {
+                goToMove(currentMoveIndex + 1);
+            }
+        }
+        
+        function goToEnd() {
+            const moves = gameData.moves || [];
+            if (moves.length > 0) {
+                goToMove(moves.length - 1);
+            }
+        }
+        
+        function toggleAutoPlay() {
+            const btn = document.getElementById('play-btn');
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                btn.textContent = '▶';
+            } else {
+                btn.textContent = '⏸';
+                autoPlayInterval = setInterval(() => {
+                    const moves = gameData.moves || [];
+                    if (currentMoveIndex >= moves.length - 1) {
+                        clearInterval(autoPlayInterval);
+                        autoPlayInterval = null;
+                        btn.textContent = '▶';
+                    } else {
+                        goForward();
+                    }
+                }, 1000);
+            }
+        }
+        
+        function flipBoard() {
+            isFlipped = !isFlipped;
+            board.flip();
+        }
+        
+        function renderPhaseChart() {
+            const ctx = document.getElementById('phase-chart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Opening', 'Middlegame', 'Endgame'],
+                    datasets: [{
+                        label: 'White',
+                        data: [
+                            gameData.opening_acpl_white || 0,
+                            gameData.middlegame_acpl_white || 0,
+                            gameData.endgame_acpl_white || 0
+                        ],
+                        backgroundColor: '#fff',
+                        borderRadius: 4
+                    }, {
+                        label: 'Black',
+                        data: [
+                            gameData.opening_acpl_black || 0,
+                            gameData.middlegame_acpl_black || 0,
+                            gameData.endgame_acpl_black || 0
+                        ],
+                        backgroundColor: '#333',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            position: 'bottom',
+                            labels: { boxWidth: 12, padding: 10 }
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            title: { display: true, text: 'ACPL', color: '#71717a' }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') goBack();
+            if (e.key === 'ArrowRight') goForward();
+            if (e.key === 'Home') goToStart();
+            if (e.key === 'End') goToEnd();
+            if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
+        });
+        
+        // Resize board on window resize
+        $(window).resize(() => board.resize());
+        
+        // Load game
+        loadGame();
+    </script>
+</body>
+</html>
